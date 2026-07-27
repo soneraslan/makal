@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akademik Yazım Asistanı</title>
+    <link rel="stylesheet" href="style.css?v=20260727">
+</head>
+<body>
+    <div id="app">
+        <!-- Üst Bar -->
+        <header class="top-bar">
+            <div class="logo">📝 Akademik Yazım Asistanı</div>
+            <div class="top-bar-actions">
+                <div id="status-pill" class="status-pill offline">🟡 Yerel durumu kontrol ediliyor</div>
+                <div class="model-selector">
+                    <label>FIM Model:</label>
+                    <select id="fim-model"></select>
+                    <label>RAG Model:</label>
+                    <select id="rag-model"></select>
+                    <label>Sağlayıcı:</label>
+                    <select id="provider">
+                        <option value="ollama">Ollama (Yerel)</option>
+                        <option value="openai">OpenAI API</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-layout">
+            <!-- Sol Panel -->
+            <aside class="left-panel">
+                <div class="panel-section">
+                    <h3>📚 Araştırma Kütüphanesi</h3>
+                    <div class="upload-zone" id="upload-zone">
+                        <p>📁 PDF / DOCX / TXT sürükleyin veya tıklayın</p>
+                        <input type="file" id="file-input" multiple accept=".pdf,.docx,.txt" hidden>
+                    </div>
+                    <div id="ollama-status" class="ollama-status">
+                        <div class="pill-title">🦙 Ollama durumu</div>
+                        <div class="pill-text">Kontrol ediliyor...</div>
+                    </div>
+                    <div class="quick-tip">İpucu: Önce bir belge yükleyin, sonra RAG ile bölüm üretmeye başlayın.</div>
+                    <div id="doc-list" class="doc-list"></div>
+                    <div id="db-stats" class="db-stats"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🛠️ Araçlar</h3>
+                    <button class="tool-btn" onclick="showTool('rewrite')">✍️ Metni Geliştir</button>
+                    <button class="tool-btn" onclick="showTool('expand')">📐 Paragraf Genişlet</button>
+                    <button class="tool-btn" onclick="showTool('outline')">🗂️ Taslak Oluştur</button>
+                    <button class="tool-btn" onclick="showTool('evaluate')">✅ Kalite Kontrol</button>
+                    <button class="tool-btn" onclick="showTool('citation')">📎 Alıntı Formatı</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>⚙️ Makale Üretimi (Paralel Ajanlar)</h3>
+                    <input type="text" id="research-topic" placeholder="Araştırma konusu" class="input-field">
+                    <input type="text" id="research-objective" placeholder="Araştırma amacı" class="input-field">
+                    <textarea id="additional-notes" placeholder="Ek notlar (opsiyonel)" class="input-field textarea-field"></textarea>
+                    <div id="agent-configs" class="agent-configs"></div>
+                    <button class="primary-btn" onclick="generatePaper()">🚀 Makaleyi Üret</button>
+                    <div id="agent-status" class="agent-status"></div>
+                </div>
+            </aside>
+
+            <!-- Orta: Editör -->
+            <main class="editor-area">
+                <div class="editor-toolbar">
+                    <button onclick="execCmd('bold')" title="Kalın"><b>B</b></button>
+                    <button onclick="execCmd('italic')" title="İtalik"><i>I</i></button>
+                    <button onclick="execCmd('underline')" title="Altı Çizili"><u>U</u></button>
+                    <span class="toolbar-sep"></span>
+                    <button onclick="insertTable()" title="Tablo Ekle">📊</button>
+                    <button onclick="insertImage()" title="Resim Ekle">🖼️</button>
+                    <span class="toolbar-sep"></span>
+                    <button onclick="editSelectedRegion()" title="Seçili Bölgeyi Düzenle">✂️ Düzenle</button>
+                    <button onclick="rewriteSelection()" title="Seçimi Geliştir">✨ Geliştir</button>
+                    <button onclick="expandSelection()" title="Seçimi Genişlet">📐 Genişlet</button>
+                    <span class="toolbar-sep"></span>
+                    <button onclick="ragGenerateForCursor()" title="RAG ile Üret">🔬 RAG Üret</button>
+                    <span class="ghost-indicator" id="ghost-indicator"></span>
+                </div>
+
+                <div class="editor-container">
+                    <div id="editor" class="editor" contenteditable="true" spellcheck="true"></div>
+                    <div id="ghost-overlay" class="ghost-overlay"></div>
+                </div>
+
+                <div class="editor-footer">
+                    <span id="word-count">0 kelime</span>
+                    <span id="char-count">0 karakter</span>
+                    <span id="cursor-pos">Satır: 1, Sütun: 1</span>
+                    <span id="fim-status" class="fim-ready">FIM: Hazır</span>
+                </div>
+            </main>
+
+            <!-- Sağ Panel -->
+            <aside class="right-panel">
+                <div class="panel-section">
+                    <h3>📄 Üretilen İçerik</h3>
+                    <div id="output-area" class="output-area">
+                        <p class="placeholder-text">Üretim sonuçları burada görünecek...</p>
+                    </div>
+                    <button class="secondary-btn" id="insert-output-btn" onclick="insertOutputToEditor()" style="display:none;">
+                        📋 Editöre Ekle
+                    </button>
+                </div>
+                <div class="panel-section">
+                    <h3>📖 Kullanılan Kaynaklar</h3>
+                    <div id="sources-area" class="sources-area">
+                        <p class="placeholder-text">Kaynak bilgisi yok</p>
+                    </div>
+                </div>
+                <div class="panel-section">
+                    <h3>🔍 Kalite Raporu</h3>
+                    <div id="quality-report" class="quality-report">
+                        <p class="placeholder-text">Henüz değerlendirme yapılmadı</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Genel Araç Modal -->
+    <div id="tool-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Araç</h3>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+            <div class="modal-footer">
+                <button class="primary-btn" id="modal-execute" onclick="executeTool()">▶ Uygula</button>
+                <button class="secondary-btn" onclick="closeModal()">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bölge Düzenleme Modal -->
+    <div id="region-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✂️ Seçili Bölgeyi Düzenle</h3>
+                <button class="modal-close" onclick="closeRegionModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Seçili Metin:</label>
+                <div id="selected-text-preview" class="text-preview"></div>
+                <label>Düzenleme Komutu:</label>
+                <input type="text" id="region-instruction" class="input-field"
+                       placeholder="Örn: Bu paragrafı daha formal bir üslupla yeniden yaz">
+                <label>Model:</label>
+                <select id="region-model" class="input-field"></select>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="executeRegionEdit()">▶ Uygula</button>
+                <button class="secondary-btn" onclick="closeRegionModal()">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RAG Üretim Modal -->
+    <div id="rag-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🔬 RAG Tabanlı Üretim</h3>
+                <button class="modal-close" onclick="closeRagModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Sorgu / Talimat:</label>
+                <textarea id="rag-query" class="input-field textarea-field"
+                          placeholder="Ne üretilsin? Örn: Giriş bölümü için literatür taraması paragrafı"></textarea>
+                <label>Bölüm Tipi:</label>
+                <select id="rag-section-type" class="input-field">
+                    <option value="general">Genel</option>
+                    <option value="introduction">Giriş</option>
+                    <option value="materials_methods">Materyal & Metot</option>
+                    <option value="results_discussion">Bulgular & Tartışma</option>
+                    <option value="conclusion">Sonuç</option>
+                </select>
+                <label>Ek Talimatlar:</label>
+                <input type="text" id="rag-instructions" class="input-field"
+                       placeholder="Opsiyonel ek talimatlar">
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="executeRagGenerate()">▶ Üret</button>
+                <button class="secondary-btn" onclick="closeRagModal()">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tablo Ekleme Modal -->
+    <div id="table-modal" class="modal hidden">
+        <div class="modal-content modal-sm">
+            <div class="modal-header">
+                <h3>📊 Tablo Ekle</h3>
+                <button class="modal-close" onclick="closeTableModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Satır:</label>
+                <input type="number" id="table-rows" class="input-field" value="3" min="1" max="20">
+                <label>Sütun:</label>
+                <input type="number" id="table-cols" class="input-field" value="3" min="1" max="10">
+                <label>Başlık:</label>
+                <input type="text" id="table-caption" class="input-field" placeholder="Tablo 1: ...">
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="executeInsertTable()">Ekle</button>
+                <button class="secondary-btn" onclick="closeTableModal()">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=20260727"></script>
+</body>
+</html>

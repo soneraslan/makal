@@ -1,0 +1,37 @@
+academic-writer/
+├── app.py
+├── config.py
+├── requirements.txt
+├── backend/
+│   ├── __init__.py
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── model_manager.py
+│   │   ├── fim_engine.py
+│   │   └── rag_engine.py
+│   ├── agents/
+│   │   ├── __init__.py
+│   │   ├── base_agent.py
+│   │   ├── section_agents.py
+│   │   └── orchestrator.py
+│   ├── rag/
+│   │   ├── __init__.py
+│   │   ├── vector_store.py
+│   │   ├── document_loader.py
+│   │   └── retriever.py
+│   ├── quality/
+│   │   ├── __init__.py
+│   │   └── judge.py
+│   ├── prompts/
+│   │   ├── __init__.py
+│   │   └── templates.py
+│   └── api/
+│       ├── __init__.py
+│       └── routes.py
+├── frontend/
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+└── data/
+    ├── papers/
+    └── vectordb/
