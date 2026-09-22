@@ -15,16 +15,23 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 import uvicorn
 
 from backend.api.routes import router
-from backend.models.model_manager import model_manager
-from config import settings
+from backend.agents.run_queue import paper_run_queue
+from backend.models.model_manager import model_manager, ModelUnavailableError
+from backend.projects.run_store import run_store
+from config import cors_origins, settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Uygulama başlangıcında Ollama model listesini ön yükle."""
+    interrupted = run_store.recover_incomplete()
+    if interrupted:
+        print(f"[Startup] {interrupted} yarım çalışma kesintiye uğradı olarak kaydedildi.")
+    await paper_run_queue.start()
     print("[Startup] Ollama model listesi yükleniyor...")
     try:
         models = await model_manager.list_ollama_models()
@@ -34,7 +41,10 @@ async def lifespan(app: FastAPI):
         print(f"[Startup] Ollama hazır - {len(models)} model: {models[:3]}")
     except Exception as e:
         print(f"[Startup] Ollama bağlanamadı: {e} (devam ediliyor)")
-    yield
+    try:
+        yield
+    finally:
+        await paper_run_queue.stop()
 
 
 app = FastAPI(
@@ -47,7 +57,7 @@ app = FastAPI(
 # CORS Ayarları
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -55,6 +65,13 @@ app.add_middleware(
 
 # API Route'ları — StaticFiles mount'undan ÖNCE eklenmeli
 app.include_router(router)
+
+
+@app.exception_handler(ModelUnavailableError)
+async def model_unavailable(request, exc):
+    return JSONResponse(status_code=503, content={
+        "detail": str(exc), "code": "model_unavailable", "retryable": True,
+    })
 
 
 @app.get("/api/health")

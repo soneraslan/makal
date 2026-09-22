@@ -7,6 +7,9 @@ let currentTool = null;
 let fimDebounceTimer = null;
 let wsConnection = null;
 let lastOutput = "";
+let fimRequestId = 0;
+let ghostRange = null;
+const fimHistory = [];
 
 // Zaman aşımı korumalı fetch (Sonsuz takılmayı engeller)
 async function fetchWithTimeout(resource, options = {}) {
@@ -45,6 +48,7 @@ async function loadModels() {
     const fimSelect = document.getElementById("fim-model");
     const ragSelect = document.getElementById("rag-model");
     const regionSelect = document.getElementById("region-model");
+    const providerAwareModels = typeof window.loadProvidersAndModels === "function";
 
     const populateSelect = (select, values, prefix = "") => {
         if (!select) return;
@@ -56,27 +60,31 @@ async function loadModels() {
     };
 
     try {
-        const resp = await fetchWithTimeout(`${API_BASE}/api/models`, { timeout: 3000, cache: "no-store" });
+        const resp = await fetchWithTimeout(`${API_BASE}/api/models`, { timeout: 15000, cache: "no-store" });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
         const models = data.models || data || {};
         const ollamaModels = Array.isArray(models.ollama) ? models.ollama : (Array.isArray(models) ? models : []);
-        const openaiModels = Array.isArray(models.openai) ? models.openai : [];
 
         const defaultModels = ollamaModels.length ? ollamaModels : ["llama3.2:3b", "qwen2.5:3b"];
 
-        populateSelect(fimSelect, defaultModels, "");
-        populateSelect(ragSelect, [...defaultModels, ...openaiModels.map(m => `openai:${m}`)], "");
-        populateSelect(regionSelect, [...defaultModels, ...openaiModels.map(m => `openai:${m}`)], "");
+        // Provider-aware workspace kodu menüleri kendi kurallarına göre doldurur.
+        // Bu yükleyici geç dönerse onun seçimini ezmemeli.
+        if (!providerAwareModels) {
+            populateSelect(fimSelect, defaultModels, "");
+            populateSelect(ragSelect, defaultModels, "");
+            populateSelect(regionSelect, defaultModels, "");
+        }
 
         showToast("Modeller yüklendi", "success");
     } catch (e) {
         console.warn("Model yüklenemedi, varsayılanlar atandı:", e.message);
-        // Hata alsa bile arayüzün kilitlenmemesi için varsayılan listeyi koyuyoruz
         const fallback = ["llama3.2:3b", "qwen2.5:3b", "deepseek-r1:8b"];
-        populateSelect(fimSelect, fallback, "");
-        populateSelect(ragSelect, fallback, "");
-        populateSelect(regionSelect, fallback, "");
+        if (!providerAwareModels) {
+            populateSelect(fimSelect, fallback, "");
+            populateSelect(ragSelect, fallback, "");
+            populateSelect(regionSelect, fallback, "");
+        }
         showToast("Varsayılan model listesi yüklendi", "info");
     }
 }
@@ -118,6 +126,8 @@ function initEditor() {
     if (!editor) return;
 
     editor.addEventListener("input", () => {
+        fimRequestId++;
+        hideGhostText();
         updateCounts();
         debounceFIM();
     });
@@ -129,6 +139,7 @@ function initEditor() {
             acceptGhostText();
         }
         if (e.key === "Escape") {
+            recordFIMHistory("rejected");
             hideGhostText();
         }
     });
@@ -145,6 +156,24 @@ function updateCounts() {
     const charElem = document.getElementById("char-count");
     if (wordElem) wordElem.textContent = `${words} kelime`;
     if (charElem) charElem.textContent = `${text.length} karakter`;
+}
+
+function undoEditor() {
+    const editor = document.getElementById("editor");
+    if (!editor) return;
+    editor.focus();
+    document.execCommand("undo", false, null);
+    hideGhostText();
+    updateCounts();
+}
+
+function redoEditor() {
+    const editor = document.getElementById("editor");
+    if (!editor) return;
+    editor.focus();
+    document.execCommand("redo", false, null);
+    hideGhostText();
+    updateCounts();
 }
 
 function updateCursorPos() {
@@ -180,6 +209,8 @@ async function triggerFIM() {
     if (!sel.rangeCount) return;
 
     const range = sel.getRangeAt(0);
+    const requestId = ++fimRequestId;
+    const requestRange = range.cloneRange();
     const preRange = range.cloneRange();
     preRange.selectNodeContents(editor);
     preRange.setEnd(range.startContainer, range.startOffset);
@@ -217,8 +248,10 @@ async function triggerFIM() {
         });
         const data = await resp.json();
 
+        if (requestId !== fimRequestId) return;
+
         if (data.completion && data.completion.trim()) {
-            showGhostText(data.completion);
+            showGhostText(data.completion, requestRange);
         } else {
             hideGhostText();
         }
@@ -239,12 +272,13 @@ async function triggerFIM() {
     }
 }
 
-function showGhostText(text) {
+function showGhostText(text, range = null) {
     const overlay = document.getElementById("ghost-overlay");
     if (!overlay) return;
     overlay.textContent = text;
     overlay.classList.add("visible");
     overlay.dataset.ghost = text;
+    ghostRange = range;
 }
 
 function hideGhostText() {
@@ -253,6 +287,31 @@ function hideGhostText() {
     overlay.textContent = "";
     overlay.classList.remove("visible");
     overlay.dataset.ghost = "";
+    ghostRange = null;
+}
+
+function recordFIMHistory(status, text = "") {
+    const overlay = document.getElementById("ghost-overlay");
+    const suggestion = text || overlay?.dataset.ghost || "";
+    if (!suggestion.trim()) return;
+    fimHistory.unshift({ status, text: suggestion.trim() });
+    if (fimHistory.length > 10) fimHistory.pop();
+    renderFIMHistory();
+}
+
+function renderFIMHistory() {
+    const container = document.getElementById("fim-history");
+    if (!container) return;
+    if (!fimHistory.length) {
+        container.innerHTML = '<p class="placeholder-text">Henüz kabul veya red edilen öneri yok</p>';
+        return;
+    }
+    container.innerHTML = fimHistory.map(item => `
+        <div class="fim-history-item ${item.status}">
+            <span class="fim-history-status">${item.status === "accepted" ? "✓" : "×"}</span>
+            <span title="${escapeHtml(item.text)}">${escapeHtml(item.text.slice(0, 110))}${item.text.length > 110 ? "..." : ""}</span>
+        </div>
+    `).join("");
 }
 
 function acceptGhostText() {
@@ -263,11 +322,15 @@ function acceptGhostText() {
 
     const editor = document.getElementById("editor");
     const sel = window.getSelection();
-    if (sel.rangeCount && editor) {
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        range.insertNode(document.createTextNode(ghost));
-        sel.collapseToEnd();
+    const range = ghostRange || (sel.rangeCount ? sel.getRangeAt(0) : null);
+    if (range && editor && editor.contains(range.commonAncestorContainer)) {
+        const nextSelection = window.getSelection();
+        nextSelection.removeAllRanges();
+        nextSelection.addRange(range);
+        document.execCommand("insertText", false, ghost);
+        nextSelection.collapseToEnd();
+        editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: ghost }));
+        recordFIMHistory("accepted", ghost);
     }
     hideGhostText();
     updateCounts();
@@ -327,6 +390,11 @@ async function handleFiles(files) {
 
             if (data.status === "success") {
                 showToast(`${file.name} yüklendi`, "success");
+                if (data.ocr_pages?.length) {
+                    showToast(`${data.ocr_pages.length} taranmış PDF sayfası OCR ile okundu`, "info");
+                } else if (data.ocr_error) {
+                    showToast("PDF metni çıkarılamadı; OCR kurulumu kontrol edilmeli", "info");
+                }
                 addDocToList(data);
             } else {
                 showToast(`${file.name} hatası`, "error");
@@ -403,6 +471,8 @@ function initAgentConfigs() {
     container.innerHTML = sections.map(s => `
         <div class="agent-config-row">
             <label>${s.label}</label>
+            <select id="agent-provider-${s.key}" class="agent-provider-select"
+                    onchange="agentProviderChanged('${s.key}')"></select>
             <select id="agent-model-${s.key}" class="agent-model-select"></select>
         </div>
     `).join("");

@@ -24,7 +24,7 @@ class DocumentLoader:
             return self._load_pdf(file_path)
         elif ext == ".docx":
             return self._load_docx(file_path)
-        elif ext == ".txt":
+        elif ext in (".txt", ".md", ".markdown"):
             return self._load_txt(file_path)
         else:
             raise ValueError(f"Desteklenmeyen dosya formatı: {ext}")
@@ -34,9 +34,19 @@ class DocumentLoader:
         reader = PdfReader(path)
         pages = []
         full_text = ""
+        ocr_pages = []
+        ocr_error = ""
 
         for i, page in enumerate(reader.pages):
             text = page.extract_text() or ""
+            if len(text.strip()) < 40 and settings.OCR_ENABLED:
+                try:
+                    ocr_text = self._ocr_pdf_page(path, i)
+                    if ocr_text.strip():
+                        text = ocr_text
+                        ocr_pages.append(i + 1)
+                except Exception as exc:
+                    ocr_error = str(exc)
             pages.append({"page_num": i + 1, "text": text})
             full_text += text + "\n\n"
 
@@ -46,8 +56,23 @@ class DocumentLoader:
             "filename": os.path.basename(path),
             "full_text": full_text,
             "pages": pages,
-            "metadata": metadata
+            "metadata": metadata,
+            "ocr_pages": ocr_pages,
+            "ocr_error": ocr_error,
         }
+
+    def _ocr_pdf_page(self, path: str, page_number: int) -> str:
+        """Render one PDF page and extract text with the local Tesseract binary."""
+        import fitz
+        import pytesseract
+        from PIL import Image
+
+        with fitz.open(path) as document:
+            page = document.load_page(page_number)
+            scale = max(1.0, settings.OCR_DPI / 72)
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+            image = Image.frombytes("RGB", [pixmap.width, pixmap.height], pixmap.samples)
+            return pytesseract.image_to_string(image, lang=settings.OCR_LANG)
 
     def _load_docx(self, path: str) -> Dict:
         """DOCX dosyasını yükler."""
@@ -65,8 +90,8 @@ class DocumentLoader:
         }
 
     def _load_txt(self, path: str) -> Dict:
-        """TXT dosyasını yükler."""
-        with open(path, "r", encoding="utf-8") as f:
+        """TXT/MD dosyasını yükler."""
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
             full_text = f.read()
 
         metadata = self._extract_metadata(full_text, os.path.basename(path))

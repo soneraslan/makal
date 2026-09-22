@@ -3,3 +3,20 @@
 .env
 __pycache__/
 .venv/
+
+# Kasa (proje) verileri: metin icerik surumlenir, ikili/uretilmis veriler haric
+data/projects/*/vectordb/
+data/projects/*/sources/
+data/projects/*/exports/
+data/_smoketest_*/
+data/_smoketest_api/
+data/vectordb/
+data/vektordb/
+
+# Dogrulama betiklerinin ciktilari
+_smoke_api_out.txt
+tools/**/__pycache__/
+data/
+*.log
+*.png
+_final.txt

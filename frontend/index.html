@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Akademik Yazım Asistanı</title>
-    <link rel="stylesheet" href="style.css?v=20260727">
+    <link rel="stylesheet" href="style.css?v=20260918">
+    <link rel="stylesheet" href="workspace.css?v=20260918">
 </head>
 <body>
     <div id="app">
@@ -19,13 +20,56 @@
                     <label>RAG Model:</label>
                     <select id="rag-model"></select>
                     <label>Sağlayıcı:</label>
-                    <select id="provider">
+                    <select id="provider" onchange="onProviderChange()">
                         <option value="ollama">Ollama (Yerel)</option>
+                        <option value="lmstudio">LM Studio (Yerel)</option>
                         <option value="openai">OpenAI API</option>
+                        <option value="openrouter">OpenRouter</option>
                     </select>
+                    <label>Çalışma:</label>
+                    <select id="execution-policy" onchange="setExecutionPolicy(this.value)" title="Yerel veya bulut model politikası">
+                        <option value="hybrid">Karma</option>
+                        <option value="local">Yalnızca yerel</option>
+                        <option value="cloud">Yalnızca bulut</option>
+                    </select>
+                    <button class="mini-btn" onclick="openProviderSettings()" title="API anahtarlarını gir">
+                        🔑 API Anahtarları
+                    </button>
                 </div>
             </div>
         </header>
+
+        <!-- Kasa (Makale) Barı -->
+        <div class="project-bar">
+            <div class="project-bar-group">
+                <label>📂 Makale Kasası:</label>
+                <select id="project-select" class="compact-select"></select>
+                <button class="mini-btn" onclick="openProjectModal()">➕ Yeni Kasa</button>
+                <button class="mini-btn" onclick="backupActiveProject()" title="Kasayı ZIP yedeğine al">💾 Yedekle</button>
+                <button class="mini-btn" onclick="chooseProjectBackup()" title="ZIP yedeğini yeni kasaya geri yükle">↩ Geri Yükle</button>
+                <input id="project-backup-file" type="file" accept=".zip,application/zip" hidden
+                       onchange="restoreProjectBackup(this.files[0]); this.value='';">
+                <button class="mini-btn" onclick="deleteActiveProject()">🗑️</button>
+            </div>
+            <div class="project-bar-group">
+                <label>📎 Referans Formatı:</label>
+                <select id="citation-style" class="compact-select" onchange="updateProjectSettings()"></select>
+                <span id="citation-style-hint" class="style-hint" title="Seçili stilin kullanıldığı dergi/alan"></span>
+                <label>✍️ Yazım Profili:</label>
+                <select id="style-profile" class="compact-select" onchange="updateProjectSettings()"></select>
+                <label>İnsansılaştırma:</label>
+                <select id="humanize-strength" class="compact-select" onchange="updateProjectSettings()">
+                    <option value="light">Hafif</option>
+                    <option value="balanced">Dengeli</option>
+                    <option value="strong">Güçlü</option>
+                </select>
+            </div>
+            <div class="project-bar-group">
+                <span id="memory-pill" class="status-pill offline" title="Açık kasa sayısı / bellek politikası">🧠 -</span>
+                <span id="embedder-pill" class="status-pill offline" title="Embedding arka ucu">🔎 -</span>
+                <button class="mini-btn" onclick="openExportModal()">📤 Dışa Aktar</button>
+            </div>
+        </div>
 
         <div class="main-layout">
             <!-- Sol Panel -->
@@ -51,7 +95,36 @@
                     <button class="tool-btn" onclick="showTool('expand')">📐 Paragraf Genişlet</button>
                     <button class="tool-btn" onclick="showTool('outline')">🗂️ Taslak Oluştur</button>
                     <button class="tool-btn" onclick="showTool('evaluate')">✅ Kalite Kontrol</button>
-                    <button class="tool-btn" onclick="showTool('citation')">📎 Alıntı Formatı</button>
+                    <button class="tool-btn" onclick="showTool('citation')">📎 Atıfları Dönüştür</button>
+                    <button class="tool-btn" onclick="analyzeEditorStyle()">🧬 AI İzi Analizi</button>
+                    <button class="tool-btn" onclick="humanizeEditor()">🪄 Metni İnsansılaştır</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🗂️ Kasa (Obsidian Notları)</h3>
+                    <div class="quick-tip">
+                        Obsidian ile açmak için: <code>data/projects/&lt;kasa&gt;/vault</code>
+                    </div>
+                    <div class="row-buttons">
+                        <button class="mini-btn" onclick="loadVaultTree()">🔄 Yenile</button>
+                        <button class="mini-btn" onclick="rebuildVaultIndex()">📑 İndeks</button>
+                        <button class="mini-btn" onclick="reindexVectors()">🔬 Vektörle</button>
+                    </div>
+                    <div id="vault-tree" class="vault-tree"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>📚 Referanslar</h3>
+                    <div class="row-buttons">
+                        <button class="mini-btn" onclick="openReferenceModal()">➕ Ekle</button>
+                        <button class="mini-btn" onclick="openImportModal()">📥 BibTeX/RIS</button>
+                        <button class="mini-btn" onclick="copyBibliography()">📋 Kaynakça</button>
+                        <button class="mini-btn" onclick="generateLiteratureMatrix()">🧩 Literatür Matrisi</button>
+                        <button class="mini-btn" onclick="verifySelectedReferences()">✓ Seçilenleri Doğrula</button>
+                        <button class="mini-btn" onclick="deleteSelectedReferences()">🗑️ Seçilenleri Sil</button>
+                    </div>
+                    <div id="ref-list" class="ref-list"></div>
+                    <div id="ref-summary" class="db-stats"></div>
                 </div>
 
                 <div class="panel-section">
@@ -59,21 +132,34 @@
                     <input type="text" id="research-topic" placeholder="Araştırma konusu" class="input-field">
                     <input type="text" id="research-objective" placeholder="Araştırma amacı" class="input-field">
                     <textarea id="additional-notes" placeholder="Ek notlar (opsiyonel)" class="input-field textarea-field"></textarea>
+                    <label class="file-picker-label" for="instruction-file">📎 .txt, .md veya .docx talimat ekle</label>
+                    <input type="file" id="instruction-file" accept=".txt,.md,.markdown,.docx" hidden>
                     <div id="agent-configs" class="agent-configs"></div>
                     <button class="primary-btn" onclick="generatePaper()">🚀 Makaleyi Üret</button>
+                    <button class="secondary-btn" onclick="runMethodReview()">🧪 Yöntem Kontrolü</button>
+                    <button id="cancel-paper-run" class="secondary-btn" onclick="cancelActivePaperRun()" hidden>✕ Üretimi İptal Et</button>
                     <div id="agent-status" class="agent-status"></div>
+                    <div id="run-history" class="run-history"></div>
                 </div>
             </aside>
 
             <!-- Orta: Editör -->
             <main class="editor-area">
                 <div class="editor-toolbar">
+                    <button onclick="undoEditor()" title="Geri Al">↶</button>
+                    <button onclick="redoEditor()" title="İleri Al">↷</button>
+                    <span class="toolbar-sep"></span>
                     <button onclick="execCmd('bold')" title="Kalın"><b>B</b></button>
                     <button onclick="execCmd('italic')" title="İtalik"><i>I</i></button>
                     <button onclick="execCmd('underline')" title="Altı Çizili"><u>U</u></button>
                     <span class="toolbar-sep"></span>
                     <button onclick="insertTable()" title="Tablo Ekle">📊</button>
+                    <button onclick="insertEquation()" title="Denklem Ekle">∑</button>
                     <button onclick="insertImage()" title="Resim Ekle">🖼️</button>
+                    <button onclick="editCurrentBlock()" title="İmleçteki bloğu güvenli güncelle">▣ Blok</button>
+                    <button onclick="moveCurrentBlock('up')" title="Bloğu yukarı taşı">↑</button>
+                    <button onclick="moveCurrentBlock('down')" title="Bloğu aşağı taşı">↓</button>
+                    <button onclick="deleteCurrentBlock()" title="Bloğu sil">🗑</button>
                     <span class="toolbar-sep"></span>
                     <button onclick="editSelectedRegion()" title="Seçili Bölgeyi Düzenle">✂️ Düzenle</button>
                     <button onclick="rewriteSelection()" title="Seçimi Geliştir">✨ Geliştir</button>
@@ -114,9 +200,46 @@
                     </div>
                 </div>
                 <div class="panel-section">
+                    <h3>🕘 Öneri Geçmişi</h3>
+                    <div id="fim-history" class="fim-history">
+                        <p class="placeholder-text">Henüz kabul veya red edilen öneri yok</p>
+                    </div>
+                </div>
+                <div class="panel-section">
+                    <h3>💬 Kaynaklı Sohbet</h3>
+                    <div id="source-chat-history" class="source-chat-history">
+                        <p class="placeholder-text">Henüz kaynaklı soru sorulmadı</p>
+                    </div>
+                </div>
+                <div class="panel-section">
                     <h3>🔍 Kalite Raporu</h3>
                     <div id="quality-report" class="quality-report">
                         <p class="placeholder-text">Henüz değerlendirme yapılmadı</p>
+                    </div>
+                </div>
+                <div class="panel-section">
+                    <h3>🧬 İnsansı Yazım (AI İzi)</h3>
+                    <div class="row-buttons">
+                        <button class="mini-btn" onclick="analyzeEditorStyle()">Analiz Et</button>
+                        <button class="mini-btn" onclick="humanizeEditor()">İnsansılaştır</button>
+                    </div>
+                    <div id="style-report" class="quality-report">
+                        <p class="placeholder-text">Analiz bekleniyor...</p>
+                    </div>
+                </div>
+                <div class="panel-section">
+                    <h3>🧑‍⚖️ Hakem Değerlendirmesi</h3>
+                    <div id="review-personas" class="persona-list"></div>
+                    <div class="row-buttons">
+                        <button class="primary-btn small" onclick="runReviewPanel()">🧑‍⚖️ Hakemleri Çalıştır</button>
+                        <button class="secondary-btn small" onclick="recheckDraft()">🔁 Yeniden Ölç</button>
+                    </div>
+                    <div id="review-report" class="review-report">
+                        <p class="placeholder-text">Hakem raporu yok</p>
+                    </div>
+                    <div class="row-buttons" id="review-actions" style="display:none;">
+                        <button class="primary-btn small" onclick="applyReviewItems(false)">👁 Önizle / Uygula</button>
+                        <button class="secondary-btn small" onclick="applyReviewItems(true)">🤖 Otomatik Tur</button>
                     </div>
                 </div>
             </aside>
@@ -213,6 +336,275 @@
         </div>
     </div>
 
-    <script src="app.js?v=20260727"></script>
+    <div id="equation-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>∑ Denklem Ekle</h3>
+                <button class="modal-close" onclick="closeEquationModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>LaTeX ifadesi:</label>
+                <textarea id="equation-content" class="input-field textarea-field"
+                          placeholder="Örn: E = mc^2 veya \\frac{a}{b}"></textarea>
+                <div class="quick-tip">Denklem taslakta <code>\[ ... \]</code> biçiminde saklanır.</div>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="executeInsertEquation()">Ekle</button>
+                <button class="secondary-btn" onclick="closeEquationModal()">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kasa Oluşturma Modal -->
+    <div id="project-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📂 Yeni Makale Kasası</h3>
+                <button class="modal-close" onclick="closeModalById('project-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Makale Başlığı:</label>
+                <input type="text" id="new-project-title" class="input-field"
+                       placeholder="Örn: Q&P Çeliklerinde Kalıntı Östenit Kararlılığı">
+                <label>Araştırma Konusu:</label>
+                <input type="text" id="new-project-topic" class="input-field"
+                       placeholder="Örn: quenching and partitioning steels">
+                <label>Araştırma Amacı:</label>
+                <input type="text" id="new-project-objective" class="input-field"
+                       placeholder="Örn: kalıntı östenitin sünekliğe etkisi">
+                <label>Referans Formatı (dergi stili):</label>
+                <select id="new-project-style" class="input-field"></select>
+                <label>Yazım Profili:</label>
+                <select id="new-project-profile" class="input-field"></select>
+                <label>Hedef Dergi:</label>
+                <input type="text" id="new-project-journal" class="input-field"
+                       placeholder="Örn: Materials Science and Engineering: A">
+                <label>Dil:</label>
+                <select id="new-project-language" class="input-field">
+                    <option value="tr">Türkçe</option>
+                    <option value="en">İngilizce</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="createProject()">➕ Kasa Oluştur</button>
+                <button class="secondary-btn" onclick="closeModalById('project-modal')">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kasa Notu Modal -->
+    <div id="note-modal" class="modal hidden">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h3 id="note-modal-title">📝 Kasa Notu</h3>
+                <button class="modal-close" onclick="closeModalById('note-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="note-path" class="note-path"></div>
+                <textarea id="note-content" class="input-field textarea-field note-editor"
+                          spellcheck="false"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="saveVaultNote()">💾 Kaydet</button>
+                <button class="secondary-btn" onclick="reindexVectors()">🔬 Vektörleri Güncelle</button>
+                <button class="secondary-btn" onclick="closeModalById('note-modal')">Kapat</button>
+            </div>
+        </div>
+    </div>
+    <!-- Referans Ekleme Modal -->
+    <div id="reference-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📚 Referans Ekle / Düzenle</h3>
+                <button class="modal-close" onclick="closeModalById('reference-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Yazarlar (noktalı virgülle ayırın):</label>
+                <input type="text" id="ref-authors" class="input-field"
+                       placeholder="Krizan, D.; De Cooman, B. C.">
+                <label>Yıl:</label>
+                <input type="text" id="ref-year" class="input-field" placeholder="2015">
+                <label>Başlık:</label>
+                <input type="text" id="ref-title" class="input-field">
+                <label>Dergi / Konferans:</label>
+                <input type="text" id="ref-journal" class="input-field">
+                <div class="grid-3">
+                    <div>
+                        <label>Cilt:</label>
+                        <input type="text" id="ref-volume" class="input-field">
+                    </div>
+                    <div>
+                        <label>Sayı:</label>
+                        <input type="text" id="ref-issue" class="input-field">
+                    </div>
+                    <div>
+                        <label>Sayfa:</label>
+                        <input type="text" id="ref-pages" class="input-field" placeholder="342-350">
+                    </div>
+                </div>
+                <label>DOI:</label>
+                <input type="text" id="ref-doi" class="input-field"
+                       placeholder="10.1016/j.msea.2015.04.065">
+                <label>Crossref'te ara (başlık veya DOI):</label>
+                <div class="inline-actions">
+                    <input type="text" id="ref-search-query" class="input-field"
+                           placeholder="Künye bilgisiyle arayın">
+                    <button type="button" class="secondary-btn" onclick="searchBibliography()">🔎 Ara</button>
+                </div>
+                <div id="ref-search-results" class="search-results" aria-live="polite"></div>
+                <input type="hidden" id="ref-citekey">
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="saveReference()">💾 Kaydet</button>
+                <button class="secondary-btn" onclick="closeModalById('reference-modal')">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BibTeX / RIS İçe Aktarma Modal -->
+    <div id="import-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📥 Referans İçe Aktar</h3>
+                <button class="modal-close" onclick="closeModalById('import-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Biçim:</label>
+                <select id="import-format" class="input-field">
+                    <option value="bibtex">BibTeX</option>
+                    <option value="ris">RIS</option>
+                </select>
+                <label>İçerik:</label>
+                <textarea id="import-content" class="input-field textarea-field"
+                          placeholder="@article{...}  veya  TY  - JOUR ..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="importReferences()">📥 İçe Aktar</button>
+                <button class="secondary-btn" onclick="closeModalById('import-modal')">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dışa Aktarma Modal -->
+    <div id="export-modal" class="modal hidden">
+        <div class="modal-content modal-sm">
+            <div class="modal-header">
+                <h3>📤 Dışa Aktar</h3>
+                <button class="modal-close" onclick="closeModalById('export-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <label>Biçim:</label>
+                <select id="export-format" class="input-field">
+                    <option value="md">Markdown (.md)</option>
+                    <option value="docx">Word (.docx)</option>
+                    <option value="tex">LaTeX (.tex)</option>
+                    <option value="bib">BibTeX (.bib)</option>
+                    <option value="json">JSON (.json)</option>
+                </select>
+                <label>Referans formatı:</label>
+                <select id="export-style" class="input-field"></select>
+                <div class="quick-tip" id="export-result"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="primary-btn" onclick="exportPaper()">📤 Aktar</button>
+                <button class="secondary-btn" onclick="closeModalById('export-modal')">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Anahtarları Modal -->
+    <div id="provider-settings-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🔑 Servis Sağlayıcı Anahtarları</h3>
+                <button class="modal-close" onclick="closeModalById('provider-settings-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="quick-tip">
+                    Anahtarlar yalnızca bu bilgisayardaki <code>.env</code> dosyasına yazılır
+                    (git tarafından izlenmez) ve kaydettiğinizde <b>anında</b> devreye girer.
+                </div>
+
+                <div class="provider-block">
+                    <div class="provider-head">
+                        <b>OpenAI API</b>
+                        <span id="openai-key-status" class="provider-status">yükleniyor…</span>
+                    </div>
+                    <label>API Anahtarı:</label>
+                    <input type="password" id="openai-api-key" class="input-field"
+                           placeholder="sk-... (boş bırakırsanız değişmez)" autocomplete="off">
+                    <label>Sunucu adresi (Base URL):</label>
+                    <input type="text" id="openai-base-url" class="input-field"
+                           placeholder="https://api.openai.com/v1">
+                    <label>Varsayılan model:</label>
+                    <input type="text" id="openai-model" class="input-field" placeholder="gpt-4o-mini">
+                    <div class="row-buttons">
+                        <button class="primary-btn small" onclick="saveProviderSettings('openai')">💾 Kaydet</button>
+                        <button class="secondary-btn small" onclick="clearProviderKey('openai')">🧹 Anahtarı Sil</button>
+                    </div>
+                </div>
+
+                <div class="provider-block">
+                    <div class="provider-head">
+                        <b>OpenRouter</b>
+                        <span id="openrouter-key-status" class="provider-status">yükleniyor…</span>
+                    </div>
+                    <label>API Anahtarı:</label>
+                    <input type="password" id="openrouter-api-key" class="input-field"
+                           placeholder="sk-or-v1-... (boş bırakırsanız değişmez)" autocomplete="off">
+                    <label>Sunucu adresi (Base URL):</label>
+                    <input type="text" id="openrouter-base-url" class="input-field"
+                           placeholder="https://openrouter.ai/api/v1">
+                    <label>Varsayılan model:</label>
+                    <input type="text" id="openrouter-model" class="input-field"
+                           placeholder="openai/gpt-4o-mini">
+                    <div class="quick-tip">
+                        Anahtarı <b>openrouter.ai/keys</b> adresinden alabilirsiniz; tek anahtarla
+                        Claude, Gemini, Llama, Qwen gibi modellere erişilir.
+                    </div>
+                    <div class="row-buttons">
+                        <button class="primary-btn small" onclick="saveProviderSettings('openrouter')">💾 Kaydet</button>
+                        <button class="secondary-btn small" onclick="clearProviderKey('openrouter')">🧹 Anahtarı Sil</button>
+                    </div>
+                </div>
+
+                <div class="provider-block">
+                    <div class="provider-head"><b>Ollama (Yerel)</b></div>
+                    <label>Sunucu adresi:</label>
+                    <input type="text" id="ollama-base-url" class="input-field"
+                           placeholder="http://127.0.0.1:11434">
+                    <div class="row-buttons">
+                        <button class="primary-btn small" onclick="saveProviderSettings('ollama')">💾 Kaydet</button>
+                    </div>
+                </div>
+
+                <div class="provider-block">
+                    <div class="provider-head"><b>LM Studio (Yerel)</b></div>
+                    <label>Local Server adresi:</label>
+                    <input type="text" id="lmstudio-base-url" class="input-field"
+                           placeholder="http://127.0.0.1:1234/v1">
+                    <label>Varsayılan model:</label>
+                    <input type="text" id="lmstudio-model" class="input-field"
+                           placeholder="Local Server'da yüklü model kimliği">
+                    <div class="quick-tip">Yalnızca yerel modda adres localhost veya 127.0.0.1 olmalıdır.</div>
+                    <div class="row-buttons">
+                        <button class="primary-btn small" onclick="saveProviderSettings('lmstudio')">💾 Kaydet</button>
+                    </div>
+                </div>
+
+                <div class="quick-tip" id="provider-env-path"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn" onclick="refreshProviderModels()">🔄 Model Listelerini Yenile</button>
+                <button class="secondary-btn" onclick="closeModalById('provider-settings-modal')">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="draft-store.js?v=20260918-2"></script>
+    <script src="app.js?v=20260918-2"></script>
+    <script src="app-workspace.js?v=20260918-2"></script>
+
+
 </body>
 </html>

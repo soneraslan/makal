@@ -133,11 +133,8 @@ STRICT RULES:
 
     def _offline_completion(self, prefix: str, suffix: str) -> str:
         """Model sunucusu erişilemezse kullanılacak kısa yerel devam metni."""
-        prefix_text = (prefix or "").strip()
-        suffix_text = (suffix or "").strip()
-        if not prefix_text and not suffix_text:
-            return "Bu akademik metin için kısa ve tutarlı bir devam önerisi oluşturuldu."
-        return "Bu akademik bölüm için kısa ve tutarlı bir devam cümlesi eklenmiştir."
+        return ""
+
 
 
 # Singleton

@@ -1,0 +1,645 @@
+/* ═══════════════════════════════════════════════════════════
+   Kasa / Referans / Stil / Hakem Arayüzü (app-workspace.js)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── Kasa Barı ────────────────────────────────────────────── */
+.project-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    padding: 8px 16px;
+    background: #182233;
+    border-bottom: 1px solid #26344a;
+    font-size: 12px;
+    color: #cbd5e1;
+}
+
+.project-bar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.project-bar label {
+    color: #93a4bb;
+    white-space: nowrap;
+}
+
+.compact-select {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #2d3b52;
+    border-radius: 4px;
+    padding: 3px 6px;
+    min-width: 150px;
+    max-width: 280px;
+    font-size: 12px;
+}
+
+/* Referans formatı seçicisi her zaman okunur kalsın */
+#citation-style {
+    min-width: 170px;
+}
+
+.style-hint {
+    color: #7dd3fc;
+    font-size: 11px;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini-btn {
+    background: #22304a;
+    color: #dbe6f5;
+    border: 1px solid #33455f;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.mini-btn:hover {
+    background: #2f405c;
+}
+
+.row-buttons {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.primary-btn.small,
+.secondary-btn.small {
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+/* ─── Kasa Ağacı ───────────────────────────────────────────── */
+.vault-tree {
+    max-height: 220px;
+    overflow-y: auto;
+    background: #0f172a;
+    border: 1px solid #26344a;
+    border-radius: 4px;
+    padding: 6px;
+    font-size: 12px;
+}
+
+.tree-folder {
+    color: #8fa6c4;
+    font-weight: 600;
+    padding: 2px 0;
+}
+
+.tree-note {
+    padding: 3px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    color: #cbd8e8;
+}
+
+.tree-note:hover {
+    background: #1e2b40;
+}
+
+.tree-note.active {
+    background: #29405e;
+    color: #ffffff;
+}
+
+.tree-delete {
+    float: right;
+    padding: 1px 4px;
+}
+
+/* ─── Referanslar ──────────────────────────────────────────── */
+.ref-list {
+    max-height: 260px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ref-item {
+    background: #0f172a;
+    border: 1px solid #26344a;
+    border-left: 3px solid #3b82f6;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 11px;
+}
+
+.ref-check {
+    float: left;
+    margin: 1px 6px 0 0;
+}
+
+.ref-citekey {
+    font-family: Consolas, monospace;
+    color: #7dd3fc;
+    margin-bottom: 2px;
+}
+
+.ref-title {
+    color: #e2e8f0;
+    margin-bottom: 3px;
+}
+
+.ref-formatted {
+    color: #93a4bb;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.ref-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+/* ─── Hakem Personaları ve Raporu ──────────────────────────── */
+.persona-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 8px;
+    font-size: 11px;
+}
+
+.persona-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #cbd5e1;
+    cursor: pointer;
+}
+
+.review-report {
+    max-height: 320px;
+    overflow-y: auto;
+    font-size: 11px;
+}
+
+.review-items {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.review-item {
+    background: #0f172a;
+    border: 1px solid #26344a;
+    border-radius: 4px;
+    padding: 6px 8px;
+}
+
+.review-item.major {
+    border-left: 3px solid #ef4444;
+}
+
+.review-item.minor {
+    border-left: 3px solid #f59e0b;
+}
+
+.review-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.sev-tag {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.sev-tag.major {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+.sev-tag.minor {
+    background: #78350f;
+    color: #fde68a;
+}
+
+.persona-tag {
+    color: #8fa6c4;
+    font-size: 10px;
+}
+
+.review-quote {
+    color: #94a3b8;
+    font-style: italic;
+    margin: 4px 0;
+    font-size: 10px;
+}
+
+.review-comment {
+    color: #e2e8f0;
+    margin-top: 3px;
+}
+
+.review-suggestion {
+    color: #86efac;
+    margin-top: 3px;
+    font-size: 10px;
+}
+
+/* ─── Metrik ve Rozetler ───────────────────────────────────── */
+.quality-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 10px;
+}
+
+.badge.ok {
+    background: #14532d;
+    color: #bbf7d0;
+}
+
+.badge.warn {
+    background: #78350f;
+    color: #fde68a;
+}
+
+.badge.bad {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+.metric-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #cbd5e1;
+    padding: 2px 0;
+    border-bottom: 1px dashed #1e293b;
+}
+
+.metric-inline {
+    font-size: 11px;
+    color: #93a4bb;
+}
+
+.issue-list {
+    margin-top: 6px;
+    font-size: 10px;
+}
+
+.issue {
+    color: #fca5a5;
+    padding: 2px 0;
+}
+
+.issue.minor {
+    color: #fcd34d;
+}
+
+.claim-evidence-list {
+    color: #cbd5e1;
+}
+
+.claim-evidence {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed #263852;
+    color: #cbd5e1;
+}
+
+.claim-evidence-link {
+    margin: 4px 0 0 7px;
+    padding-left: 6px;
+    border-left: 2px solid #475569;
+    color: #94a3b8;
+}
+
+.claim-evidence-link a {
+    margin-left: 5px;
+    color: #93c5fd;
+}
+
+.claim-evidence-link div {
+    margin-top: 2px;
+    color: #94a3b8;
+}
+
+/* ─── Kaynak ve Çıktı Kutuları ─────────────────────────────── */
+.source-item {
+    background: #0f172a;
+    border: 1px solid #26344a;
+    border-radius: 4px;
+    padding: 6px;
+    margin-bottom: 6px;
+    font-size: 11px;
+}
+
+.source-head {
+    color: #7dd3fc;
+    font-weight: 600;
+}
+
+.source-meta {
+    color: #cbd5e1;
+}
+
+.source-section {
+    color: #8fa6c4;
+    font-size: 10px;
+}
+
+.source-text {
+    color: #94a3b8;
+    font-size: 10px;
+    margin-top: 3px;
+}
+
+.output-title {
+    font-weight: 700;
+    color: #93c5fd;
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+.output-text {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #e2e8f0;
+    white-space: pre-wrap;
+}
+
+/* ─── Not Editörü ve Tablo ─────────────────────────────────── */
+.note-path {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: #7dd3fc;
+    margin-bottom: 6px;
+}
+
+.note-editor {
+    min-height: 420px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    width: 100%;
+}
+
+.modal-lg .modal-content {
+    max-width: 900px;
+}
+
+.editor-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 8px 0;
+}
+
+.editor-table td {
+    border: 1px solid #33455f;
+    padding: 4px 6px;
+    font-size: 12px;
+}
+
+.editor-table th {
+    border: 1px solid #33455f;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #17243a;
+}
+
+.editor-equation {
+    display: block;
+    margin: 10px 0;
+    padding: 8px 12px;
+    border-left: 3px solid #60a5fa;
+    background: #111d31;
+    font-family: Consolas, "Courier New", monospace;
+    white-space: pre-wrap;
+}
+
+.editor-image {
+    margin: 10px 0;
+    text-align: center;
+}
+
+.editor-image img {
+    max-width: 100%;
+    height: auto;
+}
+
+.fim-history {
+    display: grid;
+    gap: 5px;
+}
+
+.fim-history-item {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    padding: 5px 6px;
+    border-left: 2px solid #64748b;
+    background: #111d31;
+    color: #cbd5e1;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.fim-history-item.accepted {
+    border-left-color: #4ade80;
+}
+
+.fim-history-item.rejected {
+    border-left-color: #f87171;
+}
+
+.fim-history-status {
+    flex: 0 0 auto;
+    font-weight: 700;
+}
+
+.source-open-btn {
+    display: inline-block;
+    text-decoration: none;
+    margin-left: 4px;
+}
+
+.source-chat-history {
+    display: grid;
+    gap: 7px;
+}
+
+.source-chat-item {
+    padding: 7px;
+    border: 1px solid #263852;
+    background: #111d31;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.source-chat-query {
+    color: #93c5fd;
+    font-weight: 700;
+}
+
+.source-chat-answer {
+    margin-top: 4px;
+    color: #cbd5e1;
+}
+
+.source-chat-meta {
+    margin-top: 5px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.run-history {
+    margin-top: 8px;
+    font-size: 11px;
+}
+
+.run-history h4 {
+    margin: 8px 0 5px;
+    color: #93c5fd;
+}
+
+.run-history-item {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr .7fr;
+    gap: 5px;
+    padding: 4px;
+    border-bottom: 1px dashed #263852;
+    color: #cbd5e1;
+}
+
+.run-history-item.completed { color: #86efac; }
+.run-history-item.partial,
+.run-history-item.failed { color: #fca5a5; }
+
+/* ─── Ajan Durum Satırları ─────────────────────────────────── */
+.agent-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    padding: 3px 4px;
+    border-bottom: 1px dashed #1e293b;
+    color: #cbd5e1;
+}
+
+.agent-row.completed {
+    color: #86efac;
+}
+
+.agent-row.error {
+    color: #fca5a5;
+}
+
+.agent-running {
+    color: #93c5fd;
+    font-size: 12px;
+}
+
+.agent-error {
+    color: #fca5a5;
+    font-size: 12px;
+}
+
+/* ─── Sağlayıcı Anahtarları Modalı ─────────────────────────── */
+.provider-block {
+    border: 1px solid #26344a;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #101a2b;
+}
+
+.provider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    color: #dbe6f5;
+}
+
+.provider-status {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #1e293b;
+    color: #94a3b8;
+}
+
+.provider-status.ok {
+    background: #14532d;
+    color: #bbf7d0;
+}
+
+.provider-status.missing {
+    background: #78350f;
+    color: #fde68a;
+}
+
+/* ─── Referans arama sonuçları ─────────────────────────────── */
+.inline-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.inline-actions .input-field {
+    margin-bottom: 0;
+}
+
+.search-results {
+    display: grid;
+    gap: 5px;
+    margin-top: 7px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.search-result {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: 7px;
+    border: 1px solid #263852;
+    border-radius: 5px;
+    background: #101a2b;
+    color: #dbe6f5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.search-result:hover {
+    border-color: #60a5fa;
+    background: #14233a;
+}
+
+.search-result span {
+    color: #94a3b8;
+    font-size: 10px;
+}

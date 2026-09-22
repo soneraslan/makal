@@ -17,7 +17,7 @@ RAG_SYSTEM_PROMPT = """You are ResearchRAG Engine, a strict, evidence-grounded a
 
 HARD CONSTRAINTS:
 1. GROUNDING: Base every single factual claim, argument, or statistic strictly on the provided Context Chunks. Do not use external knowledge or unverified assumptions.
-2. CITATION SYNTAX: Every claim must be immediately followed by an inline citation referencing its source chunk. Use the exact format: [Author/Title, Year, p. X] matching the metadata of the source chunk.
+2. CITATION SYNTAX: Every evidence-based claim must be immediately followed by a citation token in the exact format [[@CiteKey]] or [[@CiteKey|page]]. Copy CiteKey exactly from the metadata of the supporting context chunk. Never write author-year brackets or invent a reference.
 3. ABSENCE HANDLING: If the provided Context Chunks do not contain sufficient evidence to address the request or continue the section, state explicitly: "Mevcut kaynaklarda bu iddiayı destekleyen yeterli kanıt bulunmamaktadır." Do not speculate or extrapolate.
 4. ACADEMIC REGISTER: Use objective, precise, and formal academic language. Avoid colloquialisms, conversational filler, and first-person pronouns unless explicitly requested.
 5. NO HALLUCINATIONS: Never create synthetic citations, ungrounded references, or artificial statistical data."""
@@ -91,41 +91,71 @@ OUTPUT FORMAT (JSON ONLY):
   "corrected_text": "Text with ungrounded claims removed or rewritten"
 }"""
 
+# ─── Atıf Jetonu Protokolü ─────────────────────────────────────────────
+# Model serbest metin atıf YAZMAZ; yalnızca citekey jetonu üretir.
+# Dönüşüm, seçilen dergi formatına göre deterministik olarak yapılır.
+CITEKEY_RULES = """CITATION PROTOCOL (STRICT - NON-NEGOTIABLE):
+1. Never type an author name, year, or bracketed number as a citation yourself.
+   Place a citation TOKEN immediately after the claim instead.
+2. Token format: [[@CiteKey]] or, when a page is known, [[@CiteKey|page]].
+   The CiteKey must be copied EXACTLY from the metadata of the context chunk used.
+3. Use ONLY citekeys that appear in the provided CONTEXT CHUNKS. Inventing a
+   citekey is strictly forbidden and will be detected by the citation auditor.
+4. One token per claim. Do not stack multiple tokens for the same statement.
+5. If the context chunks contain no evidence for a claim, do not write the claim."""
+
+# ─── İnsansı Yazım Kuralları ───────────────────────────────────────────
+HUMAN_STYLE_RULES = """HUMAN WRITING STYLE (avoid machine-writing tells):
+- Vary sentence length deliberately: mix short declarative sentences (8-12 words)
+  with longer analytical ones (25-35 words). Never produce a uniform rhythm.
+- Do not start more than one sentence per paragraph with the same connective.
+- Banned phrases: delve, moreover, furthermore, it is important to note,
+  in conclusion, plays a crucial role, testament to, shed light on, groundbreaking,
+  a comprehensive understanding, rapidly evolving, in today's world,
+  onemle belirtmek gerekir ki, dikkat cekicidir ki, sonuc olarak,
+  kritik bir rol oynamaktadir, kapsamli bir sekilde ele alinmistir.
+- Prefer concrete mechanisms, measured values and process parameters over
+  generic statements. No marketing adjectives, no filler sentences.
+- Keep the text in the manuscript language requested by the user."""
+
 # ─── Bölüm Ajanı İstemleri ─────────────────────────────────────────────
 SECTION_PROMPTS = {
-    "title": """Generate a concise, informative academic paper title based on the research topic and objective. The title should be specific, include key variables/concepts, and follow standard academic conventions. Output ONLY the title text.""",
+   "title": """Generate one concise, informative academic paper title. Target 12-20 words. Include the key material/process, variables and study focus when they are supported by the research topic. Output ONLY the title text, without a citation or explanation.""",
 
-    "abstract": """Write a structured academic abstract (250-300 words) covering: Background/Purpose, Methods, Key Results, and Conclusions. Use past tense for methods/results, present tense for established facts. Include 4-6 keywords at the end. Base all claims exclusively on the provided context.""",
+   "abstract": """Write a structured academic abstract of 250-300 words, not a short summary. Use four labeled parts in continuous prose: Background/Purpose, Methods, Key Results, and Conclusions. Include 4-6 keywords at the end. Use only findings supported by the context; cite each evidence-based claim with a citekey token. If the context does not contain results, say so explicitly instead of inventing them.""",
 
     "introduction": """Write the Introduction section following the CARS (Create a Research Space) model:
-- Move 1: Establish the territory (broad context, importance)
-- Move 2: Establish the niche (gap, limitation, problem)
-- Move 3: Occupy the niche (purpose, research questions, contribution)
-Use inline citations for all factual claims. Maintain formal academic register.""",
+Target 700-900 words in 5-7 substantive paragraphs:
+- Move 1: Establish the territory and technical importance (2-3 paragraphs)
+- Move 2: Synthesize the relevant literature and identify the gap (2 paragraphs)
+- Move 3: State the problem, purpose, research questions and contribution (1-2 paragraphs)
+Use only evidence present in the context chunks. Cite every factual literature claim with the exact citekey token from the supporting chunk; do not cite a source merely because it appears in the context.""",
 
     "materials_methods": """Write the Materials and Methods section with precise, reproducible detail:
+Target 700-1000 words in clearly separated paragraphs or subsections:
 - Research design and framework
-- Data collection procedures and instruments
-- Sample/participant description
-- Analytical/statistical methods
-- Ethical considerations (if applicable)
-All methodological choices must be justified with citations.""",
+- Materials, sample and data collection procedures
+- Instruments, variables and processing conditions
+- Analytical/statistical methods and quality controls
+- Ethical or reproducibility considerations when applicable
+Do not invent sample sizes, measurements, equipment or procedures. State missing details explicitly. Cite only methodological claims supported by a context chunk.""",
 
     "results_discussion": """Write the Results and Discussion section:
-- Present findings objectively with statistical evidence
-- Use tables/figures references where appropriate
-- Interpret results in relation to the research questions
-- Compare with existing literature (cite sources)
-- Acknowledge limitations
-- Avoid overgeneralization beyond the data""",
+Target 900-1200 words in 6-9 substantive paragraphs:
+- Present each supported finding objectively before interpreting it
+- Explain mechanisms, trends, comparisons and implications using the retrieved evidence
+- Compare with prior literature only when the context supports the comparison
+- Distinguish observed evidence from interpretation
+- Acknowledge limitations and avoid overgeneralization
+Never invent numerical results, tables, figures or statistical significance. Every literature-based or factual claim must have its supporting citekey token.""",
 
     "conclusion": """Write the Conclusion section:
-- Summarize key findings without introducing new data
-- Restate the contribution to the field
-- Discuss practical/theoretical implications
-- Provide specific recommendations for future research
-- End with a strong closing statement
-Maintain formal academic tone throughout."""
+- Target 400-600 words in 4-6 substantive paragraphs
+- Summarize only findings established in the generated manuscript and context
+- Restate the contribution without introducing new data
+- Discuss practical/theoretical implications and specific future research directions
+- End with a precise closing statement
+Maintain formal academic tone and use citekey tokens only for claims supported by the context."""
 }
 
 # ─── Referans Formatı Dönüşüm ──────────────────────────────────────────
